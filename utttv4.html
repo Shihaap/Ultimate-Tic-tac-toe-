@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+  <title>Grid Wars – Ultimate Tic Tac Toe</title>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    /* ─── CUSTOM PROPERTIES & BASE ─── */
+    :root {
+      --bg: #F2EDE4;
+      --surface: #FFFFFF;
+      --surface-hover: #F7F3EA;
+      --border: #D6CEC2;
+      --cell: #D9CEC0;
+      --x: #5A8F7A;
+      --o: #C46B5B;
+      --highlight: #E2A648;
+      --text: #3A3532;
+      --text-muted: #8C847A;
+      --won: #FFFFFF;
+    }
+
+    *,
+    *::before,
+    *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Mono', monospace;
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    .grain::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9999;
+      opacity: 0.15;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    }
+
+    .app { min-height: 100vh; display: flex; flex-direction: column; }
+
+    /* ─── HOME ─── */
+    .home { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2rem; gap: 2.5rem; }
+    .home-title { text-align: center; }
+    .home-title .subtitle { font-size: 0.65rem; letter-spacing: 0.35em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 0.75rem; }
+    .home-title h1 { font-family: 'DM Serif Display', serif; font-size: clamp(3rem, 8vw, 5.5rem); line-height: 1; letter-spacing: -0.02em; background: linear-gradient(160deg, #3A3532 0%, #8C847A 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .home-title .tagline { margin-top: 0.75rem; font-size: 0.75rem; color: var(--text-muted); letter-spacing: 0.1em; }
+
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.75rem; width: 100%; max-width: 400px; box-shadow: 0 2px 12px rgba(0,0,0,0.04); }
+    .card-title { font-size: 0.65rem; letter-spacing: 0.3em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 1.25rem; }
+    .section-label { font-size: 0.6rem; letter-spacing: 0.25em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 0.6rem; }
+
+    .input { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem 1rem; color: var(--text); font-family: 'DM Mono', monospace; font-size: 0.85rem; outline: none; transition: border-color 0.2s; margin-bottom: 1rem; }
+    .input:focus { border-color: var(--highlight); }
+    .input::placeholder { color: var(--text-muted); }
+
+    .btn { width: 100%; padding: 0.75rem 1.5rem; border: none; border-radius: 8px; font-family: 'DM Mono', monospace; font-size: 0.8rem; letter-spacing: 0.15em; text-transform: uppercase; cursor: pointer; transition: all 0.2s; margin-bottom: 0.6rem; touch-action: manipulation; }
+    .btn:last-child { margin-bottom: 0; }
+    .btn-primary { background: var(--highlight); color: #FFFFFF; }
+    .btn-primary:hover { background: #D4953A; }
+    .btn-secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary:hover { border-color: var(--text-muted); background: var(--surface-hover); }
+    .btn-ghost { background: transparent; color: var(--text-muted); border: 1px solid transparent; font-size: 0.7rem; }
+    .btn-ghost:hover { color: var(--text); border-color: var(--border); }
+
+    .divider { display: flex; align-items: center; gap: 0.75rem; margin: 1rem 0; }
+    .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+    .divider span { font-size: 0.65rem; color: var(--text-muted); letter-spacing: 0.2em; }
+
+    /* Difficulty */
+    .diff-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin-bottom: 0.75rem; }
+    .diff-btn {
+      padding: 0.8rem 0.4rem; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text-muted); font-family: 'DM Mono', monospace;
+      cursor: pointer; transition: all 0.2s; text-align: center;
+    }
+    .diff-btn:hover { border-color: var(--text-muted); color: var(--text); }
+    .diff-btn.sel-easy  { border-color: #6A9F7D; color: #3B6B4B; background: #D9EFE280; }
+    .diff-btn.sel-medium { border-color: var(--highlight); color: #B47D2B; background: rgba(226,166,72,0.15); }
+    .diff-btn.sel-hard  { border-color: var(--o); color: var(--o); background: rgba(196,107,91,0.1); }
+    .diff-icon { font-size: 1.2rem; display: block; margin-bottom: 0.3rem; }
+    .diff-name { display: block; font-size: 0.6rem; letter-spacing: 0.1em; font-weight: 500; }
+    .diff-flavor { display: block; font-size: 0.52rem; color: var(--text-muted); margin-top: 0.15rem; letter-spacing: 0.05em; }
+
+    .join-row { display: flex; gap: 0.5rem; }
+    .join-row .input { margin-bottom: 0; flex: 1; }
+
+    .local-form { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.5rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-hover); }
+    .local-input { width: 100%; background: white; border: 1px solid var(--border); border-radius: 6px; padding: 0.5rem 0.8rem; color: var(--text); font-family: 'DM Mono', monospace; font-size: 0.75rem; outline: none; }
+    .local-input:focus { border-color: var(--highlight); }
+    .local-start-btn { background: var(--highlight); color: #FFFFFF; border: none; border-radius: 6px; padding: 0.5rem 1rem; font-family: 'DM Mono', monospace; font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; transition: background 0.2s; }
+    .local-start-btn:hover { background: #D4953A; }
+
+    /* ─── LOBBY ─── */
+    .lobby { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2rem; gap: 2rem; }
+    .room-code-label { font-size: 0.65rem; letter-spacing: 0.3em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 0.5rem; text-align:center; }
+    .room-code { font-family: 'DM Serif Display', serif; font-size: 3.5rem; letter-spacing: 0.15em; color: var(--highlight); cursor: pointer; user-select: none; text-align:center; }
+    .players-list { display: flex; gap: 1.5rem; justify-content: center; flex-wrap: wrap; }
+    .player-slot { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem 2rem; text-align: center; min-width: 140px; }
+    .player-slot .sym2 { font-family: 'DM Serif Display', serif; font-size: 2rem; margin-bottom: 0.5rem; }
+    .player-slot .sym2.x { color: var(--x); } .player-slot .sym2.o { color: var(--o); }
+    .player-slot .pname { font-size: 0.8rem; }
+    .player-slot .waiting { font-size: 0.7rem; color: var(--text-muted); }
+
+    /* ─── GAME SCREEN ─── */
+    .game-screen { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 1.25rem 1rem; gap: 0.85rem; position: relative; }
+
+    .diff-pill { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.58rem; letter-spacing: 0.18em; text-transform: uppercase; padding: 0.22rem 0.65rem; border-radius: 20px; }
+    .diff-pill.easy   { color: #3B6B4B; background: rgba(217,239,226,0.5); border: 1px solid #6A9F7D; }
+    .diff-pill.medium { color: #B47D2B; background: rgba(226,166,72,0.15); border: 1px solid rgba(226,166,72,0.6); }
+    .diff-pill.hard   { color: var(--o); background: rgba(196,107,91,0.1); border: 1px solid rgba(196,107,91,0.6); }
+
+    .game-header { width: 100%; max-width: 600px; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+    .pinfo { display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.85rem; border-radius: 8px; border: 1px solid var(--border); transition: all 0.3s; flex: 1; min-width: 0; background: var(--surface); }
+    .pinfo.active { border-color: rgba(226,166,72,0.4); background: rgba(226,166,72,0.1); }
+    .pinfo .sym { font-family: 'DM Serif Display', serif; font-size: 1.3rem; line-height: 1; flex-shrink: 0; color: var(--text); }
+    .pinfo .pname { font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pinfo .prole { font-size: 0.55rem; color: var(--text-muted); letter-spacing: 0.1em; }
+    .pinfo.right { flex-direction: row-reverse; text-align: right; }
+
+    .thinking-badge { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.55rem; color: var(--o); letter-spacing: 0.1em; padding: 0.18rem 0.45rem; border-radius: 4px; border: 1px solid rgba(196,107,91,0.3); background: rgba(196,107,91,0.05); margin-top: 0.12rem; }
+
+    .turn-mid { text-align: center; flex-shrink: 0; padding: 0 0.25rem; }
+    .turn-vs { font-family: 'DM Serif Display', serif; font-size: 1rem; color: var(--border); }
+    .turn-label { font-size: 0.58rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--text-muted); }
+
+    .music-toggle {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 0.3rem 0.7rem;
+      font-size: 0.7rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      cursor: pointer;
+      color: var(--text-muted);
+      transition: all 0.2s;
+      white-space: nowrap;
+      margin: 0 0.2rem;
+    }
+    .music-toggle:hover { border-color: var(--highlight); color: var(--text); }
+    .music-toggle.active { border-color: var(--highlight); color: var(--highlight); }
+
+    /* board */
+    .main-board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; max-width: 560px; }
+    .mbw { position: relative; border-radius: 10px; overflow: hidden; border: 1.5px solid var(--border); transition: border-color 0.3s, box-shadow 0.3s; aspect-ratio: 1; background: var(--surface); }
+    .mbw.wx { border-color: rgba(90,143,122,0.4); box-shadow: 0 0 14px rgba(90,143,122,0.1); }
+    .mbw.wo { border-color: rgba(196,107,91,0.4); box-shadow: 0 0 14px rgba(196,107,91,0.1); }
+    .mbw.wd { border-color: rgba(140,132,122,0.3); }
+    .mini-board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 5px; height: 100%; width: 100%; }
+    /* larger symbols inside cells */
+    .mc { background: var(--cell); border-radius: 5px; display: flex; align-items: center; justify-content: center; cursor: default; transition: background 0.15s, transform 0.1s; font-family: 'DM Serif Display', serif; font-size: clamp(0.9rem, 3vw, 1.7rem); aspect-ratio: 1; border: 1px solid transparent; color: var(--text-muted); }
+    .mc.cx { color: var(--x); } .mc.co { color: var(--o); }
+    .mc.playable { cursor: pointer; }
+    .mc.playable:hover { background: rgba(226,166,72,0.12); border-color: rgba(226,166,72,0.3); transform: scale(1.04); }
+    /* normal (solid) win overlay for mini grids */
+    .won-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--won); border-radius: 9px; animation: wonIn 0.35s cubic-bezier(0.34,1.56,0.64,1); }
+    .big-sym { font-family: 'DM Serif Display', serif; font-size: clamp(2rem, 6.5vw, 3.8rem); line-height: 1; filter: drop-shadow(0 0 8px currentColor); }
+    .big-sym.x { color: var(--x); } .big-sym.o { color: var(--o); } .big-sym.d { color: var(--text-muted); font-size: clamp(1rem, 3vw, 1.8rem); }
+    @keyframes wonIn { from{opacity:0;transform:scale(0.5)} to{opacity:1;transform:scale(1)} }
+
+    .scoreboard { display: flex; gap: 0.5rem; }
+    .sc { padding: 0.28rem 0.6rem; border-radius: 6px; font-size: 0.62rem; letter-spacing: 0.08em; border: 1px solid var(--border); background: var(--surface); }
+    .sc.sx { color: var(--x); border-color: rgba(90,143,122,0.3); } .sc.so { color: var(--o); border-color: rgba(196,107,91,0.3); }
+
+    /* game over centered overlay */
+    .victory-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: rgba(0,0,0,0.35);
+      backdrop-filter: blur(3px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      animation: fadeIn 0.3s ease;
+    }
+    @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+
+    .victory-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2.2rem 1.8rem;
+      text-align: center;
+      width: 100%;
+      max-width: 380px;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.2);
+      animation: popIn 0.4s cubic-bezier(0.34,1.56,0.64,1);
+    }
+    @keyframes popIn { from{opacity:0;transform:scale(0.8)} to{opacity:1;transform:scale(1)} }
+
+    .victory-label { font-size: 0.65rem; letter-spacing: 0.3em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 0.4rem; }
+    .victory-name { font-family: 'DM Serif Display', serif; font-size: 2.4rem; color: var(--highlight); line-height: 1.1; margin-bottom: 0.3rem; }
+    .victory-sub { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 1.8rem; }
+    .victory-btns { display: flex; gap: 0.6rem; justify-content: center; flex-wrap: wrap; }
+    .victory-btns .btn { width: auto; min-width: 120px; margin-bottom: 0; }
+
+    /* notifications */
+    .notif { position: fixed; top: 1.5rem; left: 50%; transform: translateX(-50%); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 0.7rem 1.4rem; font-size: 0.78rem; color: var(--text); z-index: 2000; animation: nIn 0.25s ease; white-space: nowrap; box-shadow: 0 2px 10px rgba(0,0,0,0.08); }
+    @keyframes nIn { from{opacity:0;transform:translateX(-50%) translateY(-10px)} to{opacity:1;transform:translateX(-50%) translateY(0)} }
+
+    /* modals */
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.2); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; z-index: 500; padding: 1rem; }
+    .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 2rem; max-width: 420px; width: 100%; animation: mIn 0.3s ease; box-shadow: 0 8px 30px rgba(0,0,0,0.12); }
+    @keyframes mIn { from{opacity:0;transform:scale(0.95)} to{opacity:1;transform:scale(1)} }
+    .modal h2 { font-family: 'DM Serif Display', serif; font-size: 1.8rem; margin-bottom: 1.2rem; color: var(--text); }
+    .modal p { font-size: 0.78rem; color: var(--text-muted); line-height: 1.7; margin-bottom: 1.5rem; }
+    .modal-btns { display: flex; gap: 0.6rem; justify-content: flex-end; }
+    .btn-confirm-yes { background: #5A9A5A; color: white; border: none; padding: 0.6rem 1.4rem; border-radius: 8px; font-family: 'DM Mono', monospace; font-size: 0.75rem; letter-spacing: 0.1em; cursor: pointer; }
+    .btn-confirm-yes:hover { background: #4A8A4A; }
+    .btn-confirm-no { background: #C46B5B; color: white; border: none; padding: 0.6rem 1.4rem; border-radius: 8px; font-family: 'DM Mono', monospace; font-size: 0.75rem; letter-spacing: 0.1em; cursor: pointer; }
+    .btn-confirm-no:hover { background: #B05A4A; }
+
+    footer { text-align: center; padding: 1.25rem; font-size: 0.62rem; letter-spacing: 0.15em; color: var(--text-muted); border-top: 1px solid var(--border); margin-top: auto; }
+
+    @media (max-width: 480px) {
+      .game-header { flex-direction: column; gap: 0.45rem; align-items: stretch; }
+      .pinfo.right { flex-direction: row; text-align: left; }
+      .turn-mid { order: -1; }
+      .turn-vs { display: none; }
+      .main-board { gap: 5px; }
+      .mini-board { padding: 3px; gap: 2px; }
+      .home { gap: 1.75rem; }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useEffect, useCallback, useRef } = React;
+
+    // ─── CONSTANTS ────────────────────────────────────────────────────────────────
+    const LINES = [
+      [0,1,2],[3,4,5],[6,7,8],
+      [0,3,6],[1,4,7],[2,5,8],
+      [0,4,8],[2,4,6],
+    ];
+
+    const AI_NAMES = { easy: "Easy", normal: "Medium", hard: "Hard" };
+    const AI_DELAY = { easy: 550, normal: 800, hard: 1100 };
+
+    const COLORS = {
+      bg: "#F2EDE4", surface: "#FFFFFF", surfaceHover: "#F7F3EA",
+      border: "#D6CEC2", cell: "#D9CEC0", x: "#5A8F7A", o: "#C46B5B",
+      highlight: "#E2A648", text: "#3A3532", textMuted: "#8C847A",
+    };
+
+    // ─── AUDIO ENGINE ─────────────────────────────────────────────────────────────
+    function useAudio() {
+      const ctxRef = useRef(null);
+
+      const getCtx = useCallback(() => {
+        if (!ctxRef.current) {
+          ctxRef.current = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (ctxRef.current.state === "suspended") {
+          ctxRef.current.resume();
+        }
+        return ctxRef.current;
+      }, []);
+
+      const playTone = useCallback((freq, duration, type = "sine", volume = 0.08) => {
+        try {
+          const ctx = getCtx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(volume, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + duration);
+        } catch(e) { /* ignore autoplay blocks */ }
+      }, [getCtx]);
+
+      const playTap = useCallback(() => {
+        playTone(600, 0.07, "triangle", 0.06);
+      }, [playTone]);
+
+      const playWinMini = useCallback(() => {
+        [523.25, 659.25, 783.99].forEach((f, i) => {
+          setTimeout(() => playTone(f, 0.2, "sine", 0.05), i * 80);
+        });
+      }, [playTone]);
+
+      const playGameOver = useCallback(() => {
+        const notes = [523, 587, 659, 698, 784, 880, 988, 1047];
+        notes.forEach((f, i) => {
+          setTimeout(() => playTone(f, 0.25, "sine", 0.04), i * 80);
+        });
+      }, [playTone]);
+
+      return { playTap, playWinMini, playGameOver };
+    }
+
+    // ─── BACKGROUND MUSIC (GENERATIVE LO-FI) ─────────────────────────────────────
+    function useBackgroundMusic() {
+      const ctxRef = useRef(null);
+      const intervalRef = useRef(null);
+      const isPlayingRef = useRef(false);
+
+      const stopMusic = useCallback(() => {
+        if (intervalRef.current) {
+          clearInterval(intervalRef.current);
+          intervalRef.current = null;
+        }
+        isPlayingRef.current = false;
+      }, []);
+
+      const startMusic = useCallback(() => {
+        if (isPlayingRef.current) return;
+        try {
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          if (ctx.state === "suspended") ctx.resume();
+          ctxRef.current = ctx;
+
+          const playChord = (root, beat) => {
+            const now = ctx.currentTime;
+            // louder chords (gain 0.03 instead of 0.015)
+            [root, root*5/4, root*3/2].forEach(freq => {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = "sine";
+              osc.frequency.value = freq;
+              gain.gain.setValueAtTime(0.03, now);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 1.8);
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start(now);
+              osc.stop(now + 2);
+            });
+            if (beat) {
+              const bufferSize = ctx.sampleRate * 0.05;
+              const noise = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+              const data = noise.getChannelData(0);
+              for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+              const noiseSource = ctx.createBufferSource();
+              noiseSource.buffer = noise;
+              const noiseGain = ctx.createGain();
+              noiseGain.gain.setValueAtTime(0.04, now);  // louder beat
+              noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+              noiseSource.connect(noiseGain);
+              noiseGain.connect(ctx.destination);
+              noiseSource.start(now);
+              noiseSource.stop(now + 0.05);
+            }
+          };
+
+          const sequence = [
+            { root: 130.81, beat: true },
+            { root: 146.83, beat: false },
+            { root: 164.81, beat: true },
+            { root: 174.61, beat: false },
+          ];
+
+          let step = 0;
+          isPlayingRef.current = true;
+          intervalRef.current = setInterval(() => {
+            const s = sequence[step % sequence.length];
+            playChord(s.root, s.beat);
+            step++;
+          }, 2200);
+        } catch(e) { /* no audio */ }
+      }, []);
+
+      useEffect(() => {
+        return () => stopMusic();
+      }, [stopMusic]);
+
+      return { startMusic, stopMusic };
+    }
+
+    // ─── CORE GAME LOGIC ──────────────────────────────────────────────────────────
+    function checkWinner(cells) {
+      for (const [a,b,c] of LINES)
+        if (cells[a] && cells[a] === cells[b] && cells[a] === cells[c]) return cells[a];
+      return null;
+    }
+
+    function getMiniWinner(board) {
+      const w = checkWinner(board.cells);
+      if (w) return w;
+      if (board.cells.every(c => c)) {
+        const xs = board.cells.filter(c => c === "X").length;
+        const os = board.cells.filter(c => c === "O").length;
+        if (xs > os) return "X"; if (os > xs) return "O"; return "D";
+      }
+      return null;
+    }
+
+    function getMainWinner(mbs) {
+      const res = mbs.map(b => b.winner);
+      const w = checkWinner(res);
+      if (w && w !== "D") return w;
+      if (res.every(r => r)) {
+        const xs = res.filter(r => r === "X").length;
+        const os = res.filter(r => r === "O").length;
+        if (xs > os) return "X"; if (os > xs) return "O"; return "D";
+      }
+      return null;
+    }
+
+    function initState() {
+      return {
+        miniBoards: Array(9).fill(null).map(() => ({ cells: Array(9).fill(null), winner: null })),
+        currentPlayer: "X", winner: null,
+      };
+    }
+
+    function applyMove(gs, bi, ci, player) {
+      const newMbs = gs.miniBoards.map((b, i) => {
+        if (i !== bi) return b;
+        const nc = [...b.cells]; nc[ci] = player;
+        const nb = { ...b, cells: nc }; nb.winner = getMiniWinner(nb); return nb;
+      });
+      return { miniBoards: newMbs, currentPlayer: player === "X" ? "O" : "X", winner: getMainWinner(newMbs) };
+    }
+
+    function getAllMoves(gs) {
+      const moves = [];
+      gs.miniBoards.forEach((b, bi) => { if (!b.winner) b.cells.forEach((c, ci) => { if (!c) moves.push([bi, ci]); }); });
+      return moves;
+    }
+
+    // ─── AI ENGINE ────────────────────────────────────────────────────────────────
+    function scoreMini(board, p) {
+      const op = p === "X" ? "O" : "X";
+      if (board.winner === p) return 10; if (board.winner === op) return -10; if (board.winner === "D") return 0;
+      let s = 0;
+      for (const [a,b,c] of LINES) {
+        const ln = [board.cells[a], board.cells[b], board.cells[c]];
+        const m = ln.filter(x => x === p).length, t = ln.filter(x => x === op).length;
+        if (!t && m === 2) s += 3; if (!m && t === 2) s -= 3; if (!t && m === 1) s += 1;
+      }
+      return s;
+    }
+
+    function scoreGlobal(gs, p) {
+      const op = p === "X" ? "O" : "X";
+      if (gs.winner === p) return 10000; if (gs.winner === op) return -10000; if (gs.winner === "D") return 0;
+      const res = gs.miniBoards.map(b => b.winner);
+      let s = 0;
+      for (const [a,b,c] of LINES) {
+        const ln = [res[a], res[b], res[c]];
+        const m = ln.filter(x => x === p).length, t = ln.filter(x => x === op).length;
+        if (!t && m === 2) s += 50; if (!m && t === 2) s -= 50; if (!t && m === 1) s += 10;
+      }
+      const W = [3,1,3,1,5,1,3,1,3];
+      gs.miniBoards.forEach((b, i) => { s += scoreMini(b, p) * W[i]; });
+      return s;
+    }
+
+    function minimax(gs, depth, alpha, beta, maximizing, aiP) {
+      const huP = aiP === "X" ? "O" : "X";
+      if (gs.winner || depth === 0) return scoreGlobal(gs, aiP);
+      const moves = getAllMoves(gs); if (!moves.length) return scoreGlobal(gs, aiP);
+      if (maximizing) {
+        let best = -Infinity;
+        for (const [bi, ci] of moves) {
+          const val = minimax(applyMove(gs, bi, ci, aiP), depth-1, alpha, beta, false, aiP);
+          best = Math.max(best, val); alpha = Math.max(alpha, val);
+          if (beta <= alpha) break;
+        }
+        return best;
+      } else {
+        let best = Infinity;
+        for (const [bi, ci] of moves) {
+          const val = minimax(applyMove(gs, bi, ci, huP), depth-1, alpha, beta, true, aiP);
+          best = Math.min(best, val); beta = Math.min(beta, val);
+          if (beta <= alpha) break;
+        }
+        return best;
+      }
+    }
+
+    function getAIMove(gs, diff, aiP) {
+      const moves = getAllMoves(gs); if (!moves.length) return null;
+      const huP = aiP === "X" ? "O" : "X";
+      const CC = [4,0,2,6,8,1,3,5,7];
+      const W = [3,1,3,1,5,1,3,1,3];
+
+      if (diff === "easy") {
+        if (Math.random() < 0.70) return moves[Math.floor(Math.random() * moves.length)];
+        for (const [bi,ci] of moves) { if (applyMove(gs,bi,ci,aiP).miniBoards[bi].winner === aiP) return [bi,ci]; }
+        for (const [bi,ci] of moves) { if (applyMove(gs,bi,ci,huP).miniBoards[bi].winner === huP) return [bi,ci]; }
+        return moves[Math.floor(Math.random() * moves.length)];
+      }
+
+      if (diff === "normal") {
+        for (const [bi,ci] of moves) { if (applyMove(gs,bi,ci,aiP).winner === aiP) return [bi,ci]; }
+        for (const [bi,ci] of moves) { if (applyMove(gs,bi,ci,huP).winner === huP) return [bi,ci]; }
+        for (const [bi,ci] of moves) { if (applyMove(gs,bi,ci,aiP).miniBoards[bi].winner === aiP) return [bi,ci]; }
+        for (const [bi,ci] of moves) { if (applyMove(gs,bi,ci,huP).miniBoards[bi].winner === huP) return [bi,ci]; }
+        for (const pb of CC) for (const pc of CC) { if (moves.some(([b,c]) => b===pb && c===pc)) return [pb,pc]; }
+        return moves[Math.floor(Math.random() * moves.length)];
+      }
+
+      if (diff === "hard") {
+        let sm = moves;
+        if (moves.length > 18) {
+          const scored = moves.map(([bi,ci]) => {
+            let pr = W[bi] + W[ci];
+            const na = applyMove(gs,bi,ci,aiP); if (na.winner === aiP) pr += 1000; if (na.miniBoards[bi].winner === aiP) pr += 100;
+            const nh = applyMove(gs,bi,ci,huP); if (nh.winner === huP) pr += 900; if (nh.miniBoards[bi].winner === huP) pr += 80;
+            return { bi, ci, pr };
+          });
+          scored.sort((a,b) => b.pr - a.pr);
+          sm = scored.slice(0, 14).map(s => [s.bi, s.ci]);
+        }
+        let bestVal = -Infinity, bestMove = sm[0];
+        for (const [bi,ci] of sm) {
+          const val = minimax(applyMove(gs,bi,ci,aiP), 3, -Infinity, Infinity, false, aiP);
+          if (val > bestVal) { bestVal = val; bestMove = [bi,ci]; }
+        }
+        return bestMove;
+      }
+      return moves[Math.floor(Math.random() * moves.length)];
+    }
+
+    // ─── MULTIPLAYER HOOK ─────────────────────────────────────────────────────────
+    function useMultiplayer(audio) {
+      const chRef = useRef(null);
+      const [roomCode, setRoomCode] = useState(null);
+      const [role, setRole] = useState(null);
+      const [players, setPlayers] = useState({ X: null, O: null });
+      const [gameState, setGameState] = useState(null);
+      const [phase, setPhase] = useState("home");
+      const [username, setUsername] = useState("");
+      const [notification, setNotification] = useState(null);
+      const [rematchRequest, setRematchRequest] = useState(null);
+      const [mode, setMode] = useState(null);
+      const [aiDifficulty, setAiDifficulty] = useState(null);
+      const [aiThinking, setAiThinking] = useState(false);
+      const [musicEnabled, setMusicEnabled] = useState(true);
+
+      const notify = (msg, dur=3000) => { setNotification(msg); setTimeout(() => setNotification(null), dur); };
+      const broadcast = useCallback((msg) => { chRef.current?.postMessage(msg); }, []);
+
+      const setupChannel = useCallback((code) => {
+        if (chRef.current) chRef.current.close();
+        const ch = new BroadcastChannel(`uttt_${code}`); chRef.current = ch; return ch;
+      }, []);
+
+      const startAIGame = useCallback((name, diff) => {
+        setMode("ai"); setAiDifficulty(diff); setRole("X");
+        setPlayers({ X: name, O: AI_NAMES[diff] });
+        setGameState(initState()); setPhase("game");
+      }, []);
+
+      const startLocalGame = useCallback((nameX, nameO) => {
+        setMode("local");
+        setPlayers({ X: nameX || "Player 1", O: nameO || "Player 2" });
+        setGameState(initState());
+        setPhase("game");
+      }, []);
+
+      const createRoom = useCallback((name) => {
+        const code = Math.random().toString(36).slice(2,7).toUpperCase();
+        const ch = setupChannel(code);
+        setMode("pvp"); setRoomCode(code); setRole("X"); setPlayers({ X: name, O: null }); setPhase("lobby");
+        ch.onmessage = ({ data }) => handleMsg(data, "X", name);
+      }, [setupChannel]);
+
+      const joinRoom = useCallback((code, name) => {
+        const ch = setupChannel(code);
+        setMode("pvp"); setRoomCode(code); setRole("O"); setPhase("lobby");
+        ch.postMessage({ type: "JOIN", name, code });
+        ch.onmessage = ({ data }) => handleMsg(data, "O", name);
+      }, [setupChannel]);
+
+      function handleMsg(data, myRole, myName) {
+        if (data.type === "JOIN" && myRole === "X") {
+          setPlayers(p => ({ ...p, O: data.name }));
+          const gs = initState(); setGameState(gs);
+          chRef.current?.postMessage({ type: "WELCOME", xName: myName, oName: data.name, gameState: gs });
+          setPhase("game");
+        }
+        if (data.type === "WELCOME") { setPlayers({ X: data.xName, O: data.oName }); setGameState(data.gameState); setPhase("game"); }
+        if (data.type === "MOVE") setGameState(data.gameState);
+        if (data.type === "REMATCH_REQUEST") setRematchRequest(data.from);
+        if (data.type === "REMATCH_ACCEPT") { setGameState(initState()); setRematchRequest(null); setPhase("game"); }
+      }
+
+      const makeMove = useCallback((bi, ci) => {
+        setGameState(prev => {
+          if (!prev || prev.winner) return prev;
+          const mb = prev.miniBoards[bi];
+          if (mb.winner || mb.cells[ci]) return prev;
+          const newGs = applyMove(prev, bi, ci, prev.currentPlayer);
+          audio.playTap();
+          if (newGs.miniBoards[bi].winner && newGs.miniBoards[bi].winner !== "D") {
+            audio.playWinMini();
+          }
+          if (newGs.winner) {
+            audio.playGameOver();
+          }
+          if (mode === "pvp") broadcast({ type: "MOVE", gameState: newGs });
+          return newGs;
+        });
+      }, [broadcast, mode, audio]);
+
+      useEffect(() => {
+        if (mode !== "ai" || !gameState || gameState.winner || gameState.currentPlayer !== "O") return;
+        setAiThinking(true);
+        const delay = AI_DELAY[aiDifficulty] + Math.random() * 250;
+        const t = setTimeout(() => {
+          const move = getAIMove(gameState, aiDifficulty, "O");
+          if (move) {
+            const [bi, ci] = move;
+            setGameState(prev => {
+              if (!prev || prev.winner || prev.currentPlayer !== "O") return prev;
+              const gs = applyMove(prev, bi, ci, "O");
+              audio.playTap();
+              if (gs.miniBoards[bi].winner && gs.miniBoards[bi].winner !== "D") {
+                audio.playWinMini();
+              }
+              if (gs.winner) {
+                audio.playGameOver();
+              }
+              return gs;
+            });
+          }
+          setAiThinking(false);
+        }, delay);
+        return () => clearTimeout(t);
+      }, [gameState, mode, aiDifficulty, audio]);
+
+      const requestRematch = useCallback((name) => {
+        if (mode === "ai" || mode === "local") {
+          setGameState(initState());
+        } else {
+          broadcast({ type: "REMATCH_REQUEST", from: name });
+          notify("Rematch requested…");
+        }
+      }, [broadcast, mode]);
+
+      const acceptRematch = useCallback(() => {
+        setGameState(initState()); setRematchRequest(null); setPhase("game");
+        broadcast({ type: "REMATCH_ACCEPT" });
+      }, [broadcast]);
+
+      const goHome = useCallback(() => {
+        if (chRef.current) { chRef.current.close(); chRef.current = null; }
+        setPhase("home"); setMode(null); setAiDifficulty(null);
+        setGameState(null); setPlayers({ X: null, O: null });
+        setRoomCode(null); setRole(null); setRematchRequest(null); setAiThinking(false);
+      }, []);
+
+      const toggleMusic = useCallback(() => setMusicEnabled(prev => !prev), []);
+
+      return {
+        roomCode, role, players, gameState, phase, username, notification,
+        rematchRequest, mode, aiDifficulty, aiThinking, musicEnabled,
+        setUsername, createRoom, joinRoom, makeMove, startAIGame, startLocalGame,
+        requestRematch, acceptRematch, goHome, notify, toggleMusic,
+      };
+    }
+
+    // ─── COMPONENTS ─────────────────────────────────────────────────────────────
+    function MiniBoard({ board, boardIdx, canInteract, onMove, gameOver, aiThinking }) {
+      const locked = !!board.winner;
+      return (
+        <div className={`mbw ${board.winner === "X" ? "wx" : board.winner === "O" ? "wo" : board.winner === "D" ? "wd" : ""}`}>
+          <div className="mini-board">
+            {board.cells.map((cell, ci) => {
+              const can = !locked && !cell && canInteract && !gameOver && !aiThinking;
+              return (
+                <div key={ci} className={`mc ${cell === "X" ? "cx" : cell === "O" ? "co" : ""} ${can ? "playable" : ""}`}
+                  onClick={() => can && onMove(boardIdx, ci)}>
+                  {cell || ""}
+                </div>
+              );
+            })}
+          </div>
+          {board.winner && (
+            <div className="won-overlay">
+              <span className={`big-sym ${board.winner.toLowerCase()}`}>{board.winner === "D" ? "—" : board.winner}</span>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function RulesModal({ onClose }) {
+      return (
+        <div className="modal-bg" onClick={onClose}>
+          <div className="modal" onClick={e => e.stopPropagation()}>
+            <h2>How to Play</h2>
+            <p>The main board is a 3×3 grid of mini tic‑tac‑toe boards. Place X or O anywhere; win mini grids to claim them. Most grids wins the match.</p>
+            <h3 style={{color:COLORS.highlight, margin:'1rem 0 0.5rem', fontSize:'0.75rem', letterSpacing:'0.1em'}}>AI Difficulty</h3>
+            <p><strong style={{color:'#3B6B4B'}}>◎ Easy</strong> — playful, makes mistakes.</p>
+            <p><strong style={{color:COLORS.highlight}}>◈ Medium</strong> — blocks and attacks, challenging.</p>
+            <p><strong style={{color:COLORS.o}}>◆ Hard</strong> — looks ahead, ruthless strategist.</p>
+            <button className="btn btn-secondary" style={{marginTop:'1.5rem'}} onClick={onClose}>Got it</button>
+          </div>
+        </div>
+      );
+    }
+
+    function ConfirmModal({ message, onYes, onNo }) {
+      return (
+        <div className="modal-bg" onClick={onNo}>
+          <div className="modal" onClick={e => e.stopPropagation()}>
+            <h2>Hold on!</h2>
+            <p>{message}</p>
+            <div className="modal-btns">
+              <button className="btn-confirm-no" onClick={onNo}>No, stay</button>
+              <button className="btn-confirm-yes" onClick={onYes}>Yes, leave</button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ─── SCREENS ─────────────────────────────────────────────────────────────────
+    function HomeScreen({ mp }) {
+      const [joinCode, setJoinCode] = useState("");
+      const [showJoin, setShowJoin] = useState(false);
+      const [showRules, setShowRules] = useState(false);
+      const [selDiff, setSelDiff] = useState(null);
+      const [showLocal, setShowLocal] = useState(false);
+      const [localX, setLocalX] = useState("");
+      const [localO, setLocalO] = useState("");
+      const { username, setUsername, createRoom, joinRoom, startAIGame, startLocalGame, notify } = mp;
+
+      const handleCreate = () => { if (!username.trim()) { notify("Enter a username"); return; } createRoom(username.trim()); };
+      const handleJoin = () => {
+        if (!username.trim()) { notify("Enter a username"); return; }
+        if (!joinCode.trim()) { notify("Enter a room code"); return; }
+        joinRoom(joinCode.trim().toUpperCase(), username.trim());
+      };
+      const handleAI = () => {
+        if (!username.trim()) { notify("Enter a username"); return; }
+        if (!selDiff) { notify("Choose a difficulty"); return; }
+        startAIGame(username.trim(), selDiff);
+      };
+      const handleStartLocal = () => {
+        startLocalGame(localX.trim(), localO.trim());
+      };
+
+      const diffs = [
+        { id: "easy",   icon: "◎", name: "Easy",   flavor: "makes mistakes" },
+        { id: "normal", icon: "◈", name: "Medium", flavor: "balanced play" },
+        { id: "hard",   icon: "◆", name: "Hard",   flavor: "master tactician" },
+      ];
+
+      return (
+        <div className="home">
+          {showRules && <RulesModal onClose={() => setShowRules(false)} />}
+          <div className="home-title">
+            <div className="subtitle">Strategy · Multiplayer</div>
+            <h1>Grid Wars</h1>
+            <div className="tagline">Ultimate Tic Tac Toe — Redefined</div>
+          </div>
+
+          <div className="card">
+            <div className="card-title">Your Identity</div>
+            <input className="input" placeholder="Username" value={username}
+              onChange={e => setUsername(e.target.value)}
+              onKeyDown={e => e.key === "Enter" && handleCreate()} maxLength={16} />
+
+            <div className="section-label">Play vs AI</div>
+            <div className="diff-grid">
+              {diffs.map(d => (
+                <button key={d.id}
+                  className={`diff-btn ${selDiff === d.id ? `sel-${d.id}` : ""}`}
+                  onClick={() => setSelDiff(d.id)}>
+                  <span className="diff-icon">{d.icon}</span>
+                  <span className="diff-name">{d.name}</span>
+                  <span className="diff-flavor">{d.flavor}</span>
+                </button>
+              ))}
+            </div>
+            {selDiff ? (
+              <button className="btn btn-primary" onClick={handleAI}>
+                Play vs {AI_NAMES[selDiff]}
+              </button>
+            ) : (
+              <button className="btn btn-primary" style={{opacity:0.45, pointerEvents:'none'}}>
+                Select Difficulty
+              </button>
+            )}
+
+            <div className="divider"><span>or</span></div>
+
+            <div className="section-label">Multiplayer</div>
+            <button className="btn btn-secondary" onClick={handleCreate}>Create Room</button>
+            {!showJoin ? (
+              <button className="btn btn-secondary" onClick={() => setShowJoin(true)}>Join Room</button>
+            ) : (
+              <div className="join-row">
+                <input className="input" placeholder="Room Code" value={joinCode}
+                  onChange={e => setJoinCode(e.target.value.toUpperCase())}
+                  onKeyDown={e => e.key === "Enter" && handleJoin()} maxLength={5} />
+                <button className="btn btn-primary" onClick={handleJoin} style={{width:'auto',padding:'0.75rem 1rem',marginBottom:0}}>Go</button>
+              </div>
+            )}
+
+            <div className="section-label" style={{marginTop:'1rem'}}>Local Match</div>
+            {!showLocal ? (
+              <button className="btn btn-secondary" onClick={() => setShowLocal(true)}>Play on this Device</button>
+            ) : (
+              <div className="local-form">
+                <input className="local-input" placeholder="X player name" value={localX} onChange={e => setLocalX(e.target.value)} maxLength={14} />
+                <input className="local-input" placeholder="O player name" value={localO} onChange={e => setLocalO(e.target.value)} maxLength={14} />
+                <button className="local-start-btn" onClick={handleStartLocal}>Start Local Game</button>
+              </div>
+            )}
+
+            <button className="btn btn-ghost" style={{marginTop:'0.75rem'}} onClick={() => setShowRules(true)}>How to Play</button>
+          </div>
+        </div>
+      );
+    }
+
+    function LobbyScreen({ mp }) {
+      const { roomCode, players, goHome } = mp;
+      const [copied, setCopied] = useState(false);
+      const [showHomeConfirm, setShowHomeConfirm] = useState(false);
+      const copy = () => { navigator.clipboard.writeText(roomCode).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }); };
+      return (
+        <div className="lobby">
+          {showHomeConfirm && (
+            <ConfirmModal
+              message="The room will be closed. Are you sure you want to leave?"
+              onYes={() => { setShowHomeConfirm(false); goHome(); }}
+              onNo={() => setShowHomeConfirm(false)}
+            />
+          )}
+          <div>
+            <div className="room-code-label">Room Code</div>
+            <div className="room-code" onClick={copy}>{roomCode}</div>
+            <div style={{fontSize:'0.65rem', color: COLORS.textMuted, marginTop:'0.5rem', letterSpacing:'0.1em', textAlign:'center'}}>
+              {copied ? "Copied!" : "Tap to copy · Share with your opponent"}
+            </div>
+          </div>
+          <div className="players-list">
+            {["X","O"].map(sym => (
+              <div key={sym} className="player-slot">
+                <div className={`sym2 ${sym.toLowerCase()}`}>{sym}</div>
+                {players[sym] ? <div className="pname">{players[sym]}</div> : <div className="waiting">Waiting</div>}
+              </div>
+            ))}
+          </div>
+          {!players.O && <div style={{fontSize:'0.7rem', color: COLORS.textMuted, textAlign:'center', letterSpacing:'0.12em'}}>Waiting for opponent to join…</div>}
+          <button className="btn btn-ghost" style={{marginTop:'1.5rem', maxWidth:'200px'}} onClick={() => setShowHomeConfirm(true)}>← Home</button>
+        </div>
+      );
+    }
+
+    function GameScreen({ mp }) {
+      const { gameState, players, role, mode, aiDifficulty, aiThinking, makeMove, requestRematch, acceptRematch, rematchRequest, goHome, musicEnabled, toggleMusic } = mp;
+      const [showRules, setShowRules] = useState(false);
+      const [showHomeConfirm, setShowHomeConfirm] = useState(false);
+      const { startMusic, stopMusic } = useBackgroundMusic();
+
+      // Music always plays when game is active and musicEnabled
+      useEffect(() => {
+        if (musicEnabled && gameState && !gameState.winner) {
+          startMusic();
+        } else {
+          stopMusic();
+        }
+        return () => stopMusic();
+      }, [musicEnabled, gameState, startMusic, stopMusic]);
+
+      if (!gameState) return <div style={{flex:1,display:'flex',alignItems:'center',justifyContent:'center',color:COLORS.textMuted}}>Syncing…</div>;
+
+      const { miniBoards, currentPlayer, winner } = gameState;
+      const canInteract = !winner && !aiThinking && (mode === "local" || currentPlayer === role);
+      const xW = miniBoards.filter(b => b.winner === "X").length;
+      const oW = miniBoards.filter(b => b.winner === "O").length;
+      const winnerName = winner === "D" ? "Draw" : winner === "X" ? players.X : players.O;
+
+      const handleHomeClick = () => {
+        if (!winner) {
+          setShowHomeConfirm(true);
+        } else {
+          goHome();
+        }
+      };
+
+      return (
+        <div className="game-screen">
+          {showRules && <RulesModal onClose={() => setShowRules(false)} />}
+          {showHomeConfirm && (
+            <ConfirmModal
+              message="Are you sure you want to return home? Your current game progress will be lost."
+              onYes={() => { setShowHomeConfirm(false); goHome(); }}
+              onNo={() => setShowHomeConfirm(false)}
+            />
+          )}
+
+          {mode === "ai" && (
+            <div className={`diff-pill ${aiDifficulty}`}>
+              {aiDifficulty === "easy" ? "◎" : aiDifficulty === "normal" ? "◈" : "◆"} vs {AI_NAMES[aiDifficulty]}
+            </div>
+          )}
+
+          <div className="game-header">
+            <div className={`pinfo ${currentPlayer === "X" && !winner ? "active" : ""}`}>
+              <div className="sym" style={{color: COLORS.x}}>X</div>
+              <div style={{minWidth:0}}>
+                <div className="pname">{players.X || "Player X"}</div>
+                <div className="prole">X PLAYER</div>
+              </div>
+            </div>
+
+            <div className="turn-mid">
+              <div className="turn-vs">vs</div>
+              <div className="turn-label">
+                {winner ? (winner === "D" ? "DRAW" : "WINNER") : aiThinking ? "Thinking…" : mode === "local" ? `${players[currentPlayer]}'s turn` : (canInteract ? "Your Turn" : "Opponent")}
+              </div>
+            </div>
+
+            <div className={`pinfo right ${currentPlayer === "O" && !winner ? "active" : ""}`}>
+              <div style={{minWidth:0, textAlign:'right'}}>
+                <div className="pname">{players.O || "Player O"}</div>
+                {mode === "ai" && aiThinking && currentPlayer === "O"
+                  ? <div className="thinking-badge"><span className="th-dot"/>thinking</div>
+                  : <div className="prole">{mode === "ai" ? "AI" : "O PLAYER"}</div>
+                }
+              </div>
+              <div className="sym" style={{color: COLORS.o}}>O</div>
+            </div>
+          </div>
+
+          <div style={{display:'flex', justifyContent:'center', gap:'0.5rem', flexWrap:'wrap'}}>
+            <button className={`music-toggle ${musicEnabled ? 'active' : ''}`} onClick={toggleMusic}>
+              {musicEnabled ? '🎵 Music On' : '🔇 Music Off'}
+            </button>
+          </div>
+
+          <div className="scoreboard">
+            <div className="sc sx">X — {xW} grids</div>
+            <div className="sc so">O — {oW} grids</div>
+          </div>
+
+          <div className="main-board">
+            {miniBoards.map((board, bi) => (
+              <MiniBoard key={bi} board={board} boardIdx={bi}
+                canInteract={canInteract} onMove={makeMove} gameOver={!!winner} aiThinking={aiThinking} />
+            ))}
+          </div>
+
+          {/* Centered transparent victory overlay */}
+          {winner && (
+            <div className="victory-overlay" onClick={() => {}}>
+              <div className="victory-panel">
+                <div className="victory-label">{winner === "D" ? "Game Over" : "Victory"}</div>
+                <div className="victory-name">{winnerName}</div>
+                <div className="victory-sub">{winner === "D" ? "The match is a draw" : `Wins as ${winner}`}</div>
+                <div className="victory-btns">
+                  {mode === "ai" || mode === "local" ? (
+                    <>
+                      <button className="btn btn-primary" onClick={() => requestRematch()}>Play Again</button>
+                      <button className="btn btn-secondary" onClick={goHome}>Home</button>
+                    </>
+                  ) : rematchRequest ? (
+                    <>
+                      <div style={{width:'100%', fontSize:'0.72rem', color: COLORS.textMuted, marginBottom:'0.4rem'}}>{rematchRequest} wants a rematch</div>
+                      <button className="btn btn-primary" onClick={acceptRematch}>Accept Rematch</button>
+                    </>
+                  ) : (
+                    <>
+                      <button className="btn btn-secondary" onClick={() => requestRematch(mp.username)}>Request Rematch</button>
+                      <button className="btn btn-ghost" onClick={goHome}>Home</button>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {!winner && (
+            <div style={{display:'flex', gap:'0.5rem', flexWrap:'wrap', justifyContent:'center'}}>
+              <button className="btn btn-ghost" style={{maxWidth:'110px', fontSize:'0.62rem'}} onClick={() => setShowRules(true)}>Rules</button>
+              <button className="btn btn-ghost" style={{maxWidth:'110px', fontSize:'0.62rem'}} onClick={handleHomeClick}>← Home</button>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // ─── APP ──────────────────────────────────────────────────────────────────────
+    function App() {
+      const audio = useAudio();
+      const mp = useMultiplayer(audio);
+
+      return (
+        <>
+          <div className="app grain">
+            {mp.notification && <div className="notif">{mp.notification}</div>}
+            {mp.phase === "home"  && <HomeScreen  mp={mp} />}
+            {mp.phase === "lobby" && <LobbyScreen mp={mp} />}
+            {mp.phase === "game"  && <GameScreen  mp={mp} />}
+            <footer>© 2026 NBS Industries · Made by Kai</footer>
+          </div>
+        </>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
